@@ -24,13 +24,19 @@ function formatCronToEnglish(cronString) {
   const monthPart = parts[3];
   const dayOfWeekPart = parts[4];
 
-  const minute = isNaN(parseInt(minPart)) ? 0 : parseInt(minPart);
-  const hour24 = isNaN(parseInt(hourPart)) ? 0 : parseInt(hourPart);
+  
+  let timeString = "";
+  if (minPart === '*' && hourPart === '*') {
+    timeString = "every minute";
+  } else {
+    const minute = isNaN(parseInt(minPart)) ? 0 : parseInt(minPart);
+    const hour24 = isNaN(parseInt(hourPart)) ? 0 : parseInt(hourPart);
 
-  const period = hour24 >= 12 ? 'PM' : 'AM';
-  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
-  const formattedMin = String(minute).padStart(2, '0');
-  const timeString = `${hour12}:${formattedMin} ${period}`;
+    const period = hour24 >= 12 ? 'PM' : 'AM';
+    const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+    const formattedMin = String(minute).padStart(2, '0');
+    timeString = `At ${hour12}:${formattedMin} ${period}`;
+  }
 
   const daysMap = {
     '0': 'Sunday', '1': 'Monday', '2': 'Tuesday',
@@ -48,27 +54,39 @@ function formatCronToEnglish(cronString) {
   const hasMonth = monthPart !== '*';
   const hasDayOfWeek = dayOfWeekPart !== '*' && daysMap[dayOfWeekPart];
 
-  let conditions = [];
+  let dateContext = "";
 
-  if (hasDayOfWeek) {
-    conditions.push(`every ${daysMap[dayOfWeekPart]}`);
-  }
-
-  if (hasDayOfMonth && hasMonth) {
+  
+  if (hasDayOfWeek && hasMonth && hasDayOfMonth) {
     const formattedDay = getOrdinalSuffix(parseInt(dayOfMonthPart));
     const monthName = monthsMap[monthPart] || `Month ${monthPart}`;
-    conditions.push(`on ${monthName} ${formattedDay}`);
-  } else if (hasDayOfMonth) {
-    const formattedDay = getOrdinalSuffix(parseInt(dayOfMonthPart));
-    conditions.push(`on the ${formattedDay} of the month`);
-  } else if (hasMonth) {
+    dateContext = `, on ${daysMap[dayOfWeekPart]}, ${monthName} ${formattedDay}`;
+  } 
+  else if (hasDayOfWeek && hasMonth) {
     const monthName = monthsMap[monthPart] || `Month ${monthPart}`;
-    conditions.push(`in ${monthName}`);
+    dateContext = `, every ${daysMap[dayOfWeekPart]} in ${monthName}`;
+  } 
+  else if (hasMonth && hasDayOfMonth) {
+    const formattedDay = getOrdinalSuffix(parseInt(dayOfMonthPart));
+    const monthName = monthsMap[monthPart] || `Month ${monthPart}`;
+    dateContext = `, on ${monthName} ${formattedDay}`;
+  } 
+  else if (hasDayOfWeek) {
+    dateContext = `, every ${daysMap[dayOfWeekPart]}`;
+  } 
+  else if (hasDayOfMonth) {
+    const formattedDay = getOrdinalSuffix(parseInt(dayOfMonthPart));
+    dateContext = `, on the ${formattedDay} of the month`;
+  } 
+  else if (hasMonth) {
+    const monthName = monthsMap[monthPart] || `Month ${monthPart}`;
+    dateContext = `, every day in ${monthName}`;
+  } 
+  else {
+    dateContext = " every day";
   }
 
-  let dateContext = conditions.length > 0 ? conditions.join(' ') : 'every day';
-
-  return `At ${timeString} ${dateContext}`;
+  return `${timeString}${dateContext}`;
 }
 
 function getCronPercentage(cronString) {
@@ -115,7 +133,6 @@ function checkCollisions() {
   });
 
   if (collisions.length > 0) {
-    
     alertCard.className = "rounded-xl bg-red-500/10 dark:bg-red-950/40 p-4 border border-red-200 dark:border-red-800/50 transition-colors";
     statusDot.className = "h-2 w-2 rounded-full bg-red-500 animate-pulse";
     alertTitle.className = "text-red-700 dark:text-red-400 font-medium text-sm flex items-center gap-2";
@@ -129,7 +146,6 @@ function checkCollisions() {
     alertMessage.className = "text-red-600/90 dark:text-zinc-400 text-xs mt-1";
     alertMessage.innerHTML = `Overlapping schedules: ${details}`;
   } else {
-    // Clean State
     alertCard.className = "rounded-xl bg-emerald-500/10 dark:bg-emerald-950/40 p-4 border border-emerald-200 dark:border-emerald-800/50 transition-colors";
     statusDot.className = "h-2 w-2 rounded-full bg-emerald-500";
     alertTitle.className = "text-emerald-700 dark:text-emerald-400 font-medium text-sm flex items-center gap-2";
@@ -243,7 +259,15 @@ function displayInput() {
     const badgeColor = trackColors[index % trackColors.length];
 
     
-    inputList.innerHTML += `     
+    const numPercent = parseFloat(percentage);
+    let alignmentClass = "-translate-x-1/2";
+    if (numPercent <= 5) {
+      alignmentClass = "translate-x-0";
+    } else if (numPercent >= 95) {
+      alignmentClass = "-translate-x-full";
+    }
+
+    inputList.innerHTML += `    
       <div class="flex flex-col sm:flex-row sm:items-center justify-between p-3 gap-2.5 w-full">
         <div class="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 flex-1 min-w-0">
           <div class="flex items-center gap-2">
@@ -254,7 +278,7 @@ function displayInput() {
               ${input.cron}
             </span>
           </div>
-          <span class="text-xs text-slate-500 dark:text-zinc-400 truncate flex-1 min-w-0" title="${englishDescription}">
+          <span class="text-xs text-slate-500 dark:text-zinc-400 line-clamp-2 flex-1 min-w-0" title="${englishDescription}">
             ${englishDescription}
           </span>
         </div>
@@ -279,16 +303,15 @@ function displayInput() {
       </div>
     `;
 
-    
     if (taskTracksList) {
       taskTracksList.innerHTML += `
         <li class="flex items-center gap-4 py-1">
           <div class="w-24 sm:w-28 shrink-0 truncate">
             <span class="text-slate-700 dark:text-zinc-200 text-sm font-medium truncate block" title="${input.task}">${input.task}</span>
           </div>
-          <div class="relative flex-1 h-7 bg-slate-200/80 dark:bg-zinc-800 rounded-lg border border-slate-300/80 dark:border-zinc-700/80 p-0.5 overflow-hidden">
+          <div class="relative flex-1 h-7 bg-slate-200/80 dark:bg-zinc-800 rounded-lg border border-slate-300/80 dark:border-zinc-700/80 p-0.5">
             <span 
-              class="absolute top-1/2 -translate-y-1/2 ${badgeColor} text-white text-xs px-2 py-0.5 rounded-md font-mono shadow-sm transition-all -translate-x-1/2 whitespace-nowrap"
+              class="absolute top-1/2 -translate-y-1/2 ${badgeColor} text-white text-xs px-2 py-0.5 rounded-md font-mono shadow-sm transition-all ${alignmentClass} whitespace-nowrap"
               style="left: ${percentage}%;"
               aria-label="Scheduled at ${timeText}"
             >

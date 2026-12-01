@@ -25,3 +25,24 @@ html.dark .logo-light {
 html.dark .logo-dark {
   display: block !important;
 }
+
+
+
+* {
+  caret-color: transparent;
+}
+
+input,
+textarea,
+[contenteditable="true"] {
+  caret-color: auto;
+}
+
+button,
+h1,
+p,
+span,
+label,
+svg {
+  user-select: none;
+}
